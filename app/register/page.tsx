@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Cpu } from "lucide-react";
+import { Cpu, UserCheck } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,10 +27,11 @@ const registerSchema = z.object({
 type RegisterForm = z.input<typeof registerSchema>;
 
 export default function RegisterPage() {
-  const { register: registerUser } = useAuthUser();
+  const { register: registerUser, loginAsGuest } = useAuthUser();
   const [error, setError] = useState<string | null>(null);
   const [orgs, setOrgs] = useState<Array<{ slug: string; name: string }>>([]);
   const [mode, setMode] = useState<"create" | "join">("create");
+  const [guestLoading, setGuestLoading] = useState(false);
 
   const {
     register,
@@ -170,10 +171,31 @@ export default function RegisterPage() {
                 {error}
               </div>
             )}
-            <Button type="submit" disabled={isSubmitting} className="w-full bg-blue-600 hover:bg-blue-700 text-white">
+            <Button type="submit" disabled={isSubmitting || guestLoading} className="w-full bg-blue-600 hover:bg-blue-700 text-white">
               {isSubmitting ? "Creating workspace..." : "Create Account"}
             </Button>
           </form>
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled={guestLoading || isSubmitting}
+            onClick={async () => {
+              setError(null);
+              setGuestLoading(true);
+              try {
+                await loginAsGuest();
+              } catch (err: any) {
+                setError(err?.message || "Guest access failed.");
+              } finally {
+                setGuestLoading(false);
+              }
+            }}
+            className="w-full border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-medium"
+          >
+            <UserCheck className="mr-2 h-4 w-4" />
+            {guestLoading ? "Entering Guest Workspace..." : "Continue as Guest (Skip Signup)"}
+          </Button>
           <p className="text-center text-xs text-slate-500">
             Already registered?{" "}
             <Link href="/login" className="text-blue-600 hover:underline font-medium">

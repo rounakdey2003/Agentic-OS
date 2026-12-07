@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
@@ -9,6 +10,7 @@ from app.api.deps import CurrentUserContext, _load_user_context, get_current_use
 from app.business.audit_service import record_audit_log
 from app.core.bootstrap import bootstrap_organization
 from app.core.database import get_db
+from app.core.demo_seed import seed_extended_demo_records
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.auth import Organization, Permission, Role, User, UserRole
 
@@ -40,6 +42,45 @@ def _slugify(name: str) -> str:
     return slug or "enterprise-org"
 
 
+def _issue_auth_response(
+    db: Session,
+    user: User,
+    action: str,
+    details: dict | None = None,
+) -> dict:
+    ctx = _load_user_context(db, user)
+    token = create_access_token(
+        subject=ctx.id,
+        organization_id=ctx.organization_id,
+        roles=ctx.roles,
+        permissions=sorted(ctx.permissions),
+    )
+    record_audit_log(
+        db,
+        organization_id=ctx.organization_id,
+        actor_type="user",
+        actor_id=ctx.email,
+        action=action,
+        resource_type="user",
+        resource_id=ctx.id,
+        details=details or {},
+    )
+    db.commit()
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "id": ctx.id,
+            "organization_id": ctx.organization_id,
+            "email": ctx.email,
+            "full_name": ctx.full_name,
+            "department": ctx.department,
+            "roles": ctx.roles,
+            "permissions": sorted(ctx.permissions),
+        },
+    }
+
+
 @router.get("/setup-status")
 def get_setup_status(db: Session = Depends(get_db)):
     user_count = db.query(User).filter(User.deleted_at.is_(None)).count()
@@ -61,36 +102,59 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password.")
 
-    ctx = _load_user_context(db, user)
-    token = create_access_token(
-        subject=ctx.id,
-        organization_id=ctx.organization_id,
-        roles=ctx.roles,
-        permissions=sorted(ctx.permissions),
-    )
-    record_audit_log(
-        db,
-        organization_id=ctx.organization_id,
-        actor_type="user",
-        actor_id=ctx.email,
-        action="auth.login",
-        resource_type="user",
-        resource_id=ctx.id,
-    )
-    db.commit()
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "user": {
-            "id": ctx.id,
-            "organization_id": ctx.organization_id,
-            "email": ctx.email,
-            "full_name": ctx.full_name,
-            "department": ctx.department,
-            "roles": ctx.roles,
-            "permissions": sorted(ctx.permissions),
-        },
-    }
+    return _issue_auth_response(db, user, action="auth.login")
+
+
+@router.post("/guest")
+def guest_login(db: Session = Depends(get_db)):
+    """
+    One-click Guest Explorer sign-in without registration.
+    Provisioned inside an isolated, pre-seeded 'guest-workspace' tenant so
+    first-time visitors can test every module without modifying other organizations.
+    """
+    guest_slug = "guest-workspace"
+    guest_email = "guest@agenticos.demo"
+
+    org = db.query(Organization).filter(Organization.slug == guest_slug).first()
+    if not org:
+        org = Organization(
+            name="Guest Explorer Workspace",
+            slug=guest_slug,
+            industry="Cross-Departmental Enterprise",
+            headquarters="Cloud Sandbox",
+            currency="USD",
+            settings_json={
+                "auto_approval_limit_inr": 25000,
+                "max_employee_workload_pct": 85,
+                "require_approval_for_customer_notifications": True,
+                "demo_mode": True,
+                "guest_workspace": True,
+            },
+        )
+        db.add(org)
+        db.flush()
+
+    role_objs = bootstrap_organization(db, org.id)
+    user = db.query(User).filter(User.email == guest_email).first()
+    if not user:
+        user = User(
+            organization_id=org.id,
+            email=guest_email,
+            full_name="Guest Explorer",
+            password_hash=hash_password(secrets.token_urlsafe(24)),
+            department="Operations",
+            is_active=True,
+        )
+        db.add(user)
+        db.flush()
+        admin_role = role_objs.get("Admin") or db.query(Role).filter(Role.organization_id == org.id).first()
+        if admin_role:
+            db.add(UserRole(user_id=user.id, role_id=admin_role.id))
+            db.flush()
+
+    # Ensure isolated guest workspace has rich sample data ready immediately
+    seed_extended_demo_records(db, org.id, user.id)
+    return _issue_auth_response(db, user, action="auth.guest_login", details={"workspace": org.slug})
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -162,37 +226,12 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         db.add(UserRole(user_id=user.id, role_id=target_role.id))
         db.flush()
 
-    ctx = _load_user_context(db, user)
-    token = create_access_token(
-        subject=ctx.id,
-        organization_id=ctx.organization_id,
-        roles=ctx.roles,
-        permissions=sorted(ctx.permissions),
-    )
-    record_audit_log(
+    return _issue_auth_response(
         db,
-        organization_id=ctx.organization_id,
-        actor_type="user",
-        actor_id=ctx.email,
+        user,
         action="auth.register",
-        resource_type="user",
-        resource_id=ctx.id,
         details={"organization": org.name, "role": assigned_role_name},
     )
-    db.commit()
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "user": {
-            "id": ctx.id,
-            "organization_id": ctx.organization_id,
-            "email": ctx.email,
-            "full_name": ctx.full_name,
-            "department": ctx.department,
-            "roles": ctx.roles,
-            "permissions": sorted(ctx.permissions),
-        },
-    }
 
 
 @router.get("/me")

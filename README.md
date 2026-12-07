@@ -21,22 +21,18 @@
 
 ## 1. Quick Start & Demo Credentials
 
-### Option A: Local Development (Recommended for First-Time Use)
+### Option A: Local Development (Single Command, Single Port)
 
-**1. Start the Backend (FastAPI + LangGraph):**
-```bash
-cd backend
-PYTHONPATH=.:.venv/lib/python3.14/site-packages python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-- API Docs (Swagger UI): `http://127.0.0.1:8000/docs`
-- Health Check: `http://127.0.0.1:8000/api/health`
-- Prometheus Telemetry: `http://127.0.0.1:8000/metrics`
-
-**2. Start the Frontend (Next.js App Router — now unified at repository root):**
+Start both the FastAPI kernel and the Next.js App Router on **one single port (`3000`)**:
 ```bash
 npm run dev
 ```
-- Web Application: `http://localhost:3000` (local API calls proxy seamlessly to `http://127.0.0.1:8000` via `next.config.ts`)
+- **Web Application**: `http://localhost:3000`
+- **API Health Check**: `http://localhost:3000/api/health`
+- **API Docs (Swagger UI)**: `http://localhost:3000/docs`
+- **Prometheus Telemetry**: `http://localhost:3000/metrics`
+
+*(Or run `npm run build && npm start` for single-port production mode on port `3000`.)*
 
 ### Option B: Deploy to Vercel via GitHub (Single Unified Project)
 The repository is structured as **one unified Vercel + GitHub project**:

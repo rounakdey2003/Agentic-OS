@@ -80,6 +80,7 @@ export const api = {
   getSetupStatus: () => request<{ setup_required: boolean; has_users: boolean; organizations: Array<{ slug: string; name: string }> }>("/api/v1/auth/setup-status"),
   login: (email: string, password: string) =>
     request<any>("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  guestLogin: () => request<any>("/api/v1/auth/guest", { method: "POST" }),
   register: (payload: {
     full_name: string;
     email: string;

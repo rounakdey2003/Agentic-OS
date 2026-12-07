@@ -435,3 +435,27 @@ def test_mtech_w1_w6_portfolios_guardrails_and_roi_benchmark(client: TestClient)
     assert rst.json()["reset"] is True
     assert rst.json()["include_accounts"] is True
 
+
+def test_guest_login_creates_isolated_preseeded_workspace(client: TestClient):
+    res = client.post("/api/v1/auth/guest")
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["access_token"]
+    assert data["user"]["email"] == "guest@agenticos.demo"
+    assert "Admin" in data["user"]["roles"]
+
+    headers = {"Authorization": f"Bearer {data['access_token']}"}
+    inv = client.get("/api/v1/inventory/overview", headers=headers)
+    assert inv.status_code == 200
+    assert len(inv.json()["warehouses"]) >= 2
+
+    itsm = client.get("/api/v1/itsm/incidents", headers=headers)
+    assert itsm.status_code == 200
+    assert len(itsm.json()["items"]) >= 3
+
+    # Calling guest login again is idempotent and returns the same workspace
+    res2 = client.post("/api/v1/auth/guest")
+    assert res2.status_code == 200
+    assert res2.json()["user"]["organization_id"] == data["user"]["organization_id"]
+
+

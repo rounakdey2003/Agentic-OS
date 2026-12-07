@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Cpu, Lock } from "lucide-react";
+import { Cpu, Lock, UserCheck } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,9 +21,10 @@ const loginSchema = z.object({
 type LoginForm = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
-  const { login } = useAuthUser();
+  const { login, loginAsGuest } = useAuthUser();
   const [error, setError] = useState<string | null>(null);
   const [setupRequired, setSetupRequired] = useState(false);
+  const [guestLoading, setGuestLoading] = useState(false);
 
   const {
     register,
@@ -47,6 +48,18 @@ export default function LoginPage() {
       await login(values.email, values.password);
     } catch (err: any) {
       setError(err?.message || "Authentication failed.");
+    }
+  };
+
+  const handleGuestLogin = async () => {
+    setError(null);
+    setGuestLoading(true);
+    try {
+      await loginAsGuest();
+    } catch (err: any) {
+      setError(err?.message || "Guest sign-in failed.");
+    } finally {
+      setGuestLoading(false);
     }
   };
 
@@ -90,11 +103,33 @@ export default function LoginPage() {
                 {error}
               </div>
             )}
-            <Button type="submit" disabled={isSubmitting} className="w-full bg-blue-600 hover:bg-blue-700 text-white">
+            <Button type="submit" disabled={isSubmitting || guestLoading} className="w-full bg-blue-600 hover:bg-blue-700 text-white">
               <Lock className="mr-2 h-4 w-4" />
               {isSubmitting ? "Signing in..." : "Sign In"}
             </Button>
           </form>
+
+          <div className="relative flex py-1 items-center">
+            <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+            <span className="shrink mx-3 text-[11px] uppercase text-slate-400">or explore instantly</span>
+            <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+          </div>
+
+          <div className="space-y-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={guestLoading || isSubmitting}
+              onClick={handleGuestLogin}
+              className="w-full border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-medium"
+            >
+              <UserCheck className="mr-2 h-4 w-4" />
+              {guestLoading ? "Entering Guest Workspace..." : "Continue as Guest (No Signup Required)"}
+            </Button>
+            <p className="text-center text-[11px] text-slate-500">
+              Opens an isolated, pre-seeded Guest Demo Workspace with full platform access.
+            </p>
+          </div>
 
           <p className="text-center text-xs text-slate-500">
             New organization or operator?{" "}

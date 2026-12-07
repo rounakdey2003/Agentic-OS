@@ -18,6 +18,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginAsGuest: () => Promise<void>;
   register: (payload: {
     full_name: string;
     email: string;
@@ -81,6 +82,13 @@ export function AuthUserProvider({ children }: { children: React.ReactNode }) {
     router.push("/");
   };
 
+  const loginAsGuest = async () => {
+    const res = await api.guestLogin();
+    setAuthToken(res.access_token);
+    setUser(res.user);
+    router.push("/");
+  };
+
   const register = async (payload: {
     full_name: string;
     email: string;
@@ -109,7 +117,7 @@ export function AuthUserProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, hasPermission }}>
+    <AuthContext.Provider value={{ user, loading, login, loginAsGuest, register, logout, hasPermission }}>
       {children}
     </AuthContext.Provider>
   );

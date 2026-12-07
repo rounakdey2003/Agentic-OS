@@ -14,19 +14,33 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    if (process.env.NODE_ENV === "development") {
-      return [
-        {
-          source: "/api/:path*",
-          destination: "http://127.0.0.1:8000/api/:path*",
-        },
-        {
-          source: "/metrics",
-          destination: "http://127.0.0.1:8000/metrics",
-        },
-      ];
+    // On Vercel, vercel.json routes /api/* directly to api/index.py
+    if (process.env.VERCEL) {
+      return [];
     }
-    return [];
+    const backendUrl = (process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:18000").replace(/\/$/, "");
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${backendUrl}/api/:path*`,
+      },
+      {
+        source: "/metrics",
+        destination: `${backendUrl}/metrics`,
+      },
+      {
+        source: "/docs",
+        destination: `${backendUrl}/docs`,
+      },
+      {
+        source: "/openapi.json",
+        destination: `${backendUrl}/openapi.json`,
+      },
+      {
+        source: "/redoc",
+        destination: `${backendUrl}/redoc`,
+      },
+    ];
   },
 };
 

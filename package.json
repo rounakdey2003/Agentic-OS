@@ -3,9 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/start-unified.mjs dev",
+    "dev:web": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/start-unified.mjs start",
+    "start:web": "next start",
     "lint": "eslint"
   },
   "dependencies": {

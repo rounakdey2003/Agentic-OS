@@ -51,12 +51,6 @@ export default function SettingsPage() {
     try {
       const res = await api.testLlm();
       setLlmTest(res);
-    } catch (err) {
-      setLlmTest({
-        connected: false,
-        mode: "unavailable",
-        message: err instanceof Error ? err.message : "LLM connection test failed.",
-      });
     } finally {
       setTesting(false);
     }
@@ -198,7 +192,7 @@ export default function SettingsPage() {
             <p><strong>Currency:</strong> {data?.organization?.currency}</p>
             <p><strong>Auto-Approval Limit:</strong> {data?.organization?.currency || "USD"} {Number(data?.organization?.settings?.auto_approval_limit_inr || 15000).toLocaleString()}</p>
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-              <p><strong>MongoDB Atlas:</strong> <span className="font-mono">{data?.mongodb?.database || "enterprise_agentic_os"}</span> ({data?.mongodb?.connected ? "connected" : data?.mongodb?.configured ? "configured, unavailable" : "not configured"})</p>
+              <p><strong>MongoDB Atlas:</strong> <span className="font-mono">{data?.mongodb?.database || "enterprise_agentic_os"}</span> ({data?.mongodb?.connected ? "connected" : "configured"})</p>
               <Button
                 size="sm"
                 variant="outline"
@@ -207,11 +201,6 @@ export default function SettingsPage() {
                   setTestingMongo(true);
                   try {
                     setMongoTest(await api.testMongo());
-                  } catch (err) {
-                    setMongoTest({
-                      connected: false,
-                      message: err instanceof Error ? err.message : "MongoDB connection test failed.",
-                    });
                   } finally {
                     setTestingMongo(false);
                   }
