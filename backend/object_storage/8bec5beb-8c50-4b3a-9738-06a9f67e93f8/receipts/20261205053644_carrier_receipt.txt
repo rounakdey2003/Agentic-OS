@@ -1,5 +1,0 @@
-Apex Freight Carrier
-Invoice: INV-9942
-Date: 2026-12-01
-Linehaul Fee 1450.00
-Total 1450.00
