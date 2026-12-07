@@ -83,6 +83,7 @@ def mirror_to_mongo(collection_name: str, doc_id: str, payload: dict[str, Any]) 
     try:
         doc = {
             **payload,
+            "id": doc_id,
             "_id": doc_id,
             "mirrored_at": datetime.now(timezone.utc).isoformat(),
         }
